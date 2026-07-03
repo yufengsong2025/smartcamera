@@ -1,0 +1,27 @@
+{
+  "camera": {
+    "camera_index": 0,
+    "width": 640,
+    "height": 480,
+    "flip": true
+  },
+  "algorithm": {
+    "sample_every": 3,
+    "variance_threshold": 0.0015,
+    "cooldown_seconds": 1.8,
+    "hold_seconds": 1.0,
+    "roi_padding": 0.3,
+    "loop_target_fps": 20,
+    "jpeg_quality": 75
+  },
+  "face_login": {
+    "mode": "any_face",
+    "similarity_threshold": 1.6,
+    "scan_seconds": 5.0,
+    "session_timeout_seconds": 1800
+  },
+  "guest_login": {
+    "password": "123",
+    "session_timeout_seconds": 7200
+  }
+}

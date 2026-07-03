@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS | 导播安全门禁</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Serif+SC:wght@600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --academic-red: #8b1830;
+            --academic-blue: #1e3a8a;
+            --academic-gold: #b4860b;
+            --ok: #10b981;
+            --err: #ef4444;
+        }
+        body {
+            font-family: 'Inter', 'PingFang SC', sans-serif;
+            min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff;
+            background:
+                linear-gradient(rgba(8, 12, 24, 0.82), rgba(8, 12, 24, 0.94)),
+                url('./public_bg.png') center/cover fixed;
+        }
+        .gate {
+            width: 440px; max-width: 92vw;
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-top: 4px solid var(--academic-gold);
+            border-radius: 22px;
+            backdrop-filter: blur(14px);
+            box-shadow: 0 30px 60px -20px rgba(0,0,0,0.7);
+            padding: 38px 36px 34px;
+            text-align: center;
+        }
+        .brand { font-family: 'Noto Serif SC', serif; font-weight: 900; font-size: 15px; letter-spacing: 3px; color: var(--academic-gold); margin-bottom: 6px; }
+        .title { font-family: 'Noto Serif SC', serif; font-size: 26px; font-weight: 900; margin-bottom: 6px; }
+        .subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 26px; }
+
+        .scan-area {
+            position: relative; height: 230px; border-radius: 16px; overflow: hidden;
+            background: #0b1020;
+            border: 2px dashed rgba(255,255,255,0.18);
+            margin-bottom: 22px;
+        }
+        .scan-area.scanning { border-color: var(--academic-gold); border-style: solid; }
+        .cam-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .cam-fallback { position: absolute; inset: 0; display: none; flex-direction: column;
+            align-items: center; justify-content: center; gap: 10px; color: #94a3b8;
+            font-size: 13px; text-align: center; padding: 0 20px; }
+        .scan-icon { font-size: 46px; }
+        .scan-sub { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px;
+            font-size: 13px; color: #e5e7eb; font-weight: 600; text-align: center;
+            background: linear-gradient(transparent, rgba(0,0,0,0.78)); z-index: 3; }
+        .laser {
+            position: absolute; top: 0; left: 0; width: 100%; height: 2px; z-index: 2;
+            background: var(--academic-gold); box-shadow: 0 0 16px var(--academic-gold);
+            display: none;
+        }
+        .scan-area.scanning .laser { display: block; animation: laserMove 2s linear infinite; }
+        @keyframes laserMove { 0% { top: 0; } 50% { top: 100%; } 100% { top: 0; } }
+
+        .btn {
+            width: 100%; padding: 15px; border-radius: 12px; border: none; cursor: pointer;
+            font-size: 15px; font-weight: 800; letter-spacing: 1px; transition: 0.2s;
+        }
+        .btn-scan { background: var(--ok); color: #fff; box-shadow: 0 6px 18px rgba(16,185,129,0.3); }
+        .btn-scan:hover:not(:disabled) { background: #059669; transform: translateY(-2px); }
+        .btn-scan:disabled { opacity: 0.6; cursor: not-allowed; }
+        .status { margin-top: 14px; font-size: 13px; font-weight: 700; min-height: 18px; color: var(--ok); }
+        .back { margin-top: 18px; display: inline-block; color: #94a3b8; font-size: 13px; text-decoration: none; }
+        .back:hover { color: #fff; }
+    </style>
+</head>
+<body>
+    <div class="gate">
+        <div class="brand">N E X U S · 导播安全中心</div>
+        <div class="title">生物特征门禁</div>
+        <div class="subtitle">仅限授权导播。需通过摄像头活体人脸校验后进入控制台。</div>
+
+        <div class="scan-area" id="scanArea">
+            <img class="cam-preview" id="camPreview" src="/camera_preview" alt=""
+                 onerror="this.style.display='none'; document.getElementById('camFallback').style.display='flex';">
+            <div class="cam-fallback" id="camFallback">
+                <div class="scan-icon" id="scanIcon">📷</div>
+                <div>未取到摄像头画面<br>请确认后端已启动、摄像头未被占用</div>
+            </div>
+            <div class="laser" id="laser"></div>
+            <div class="scan-sub" id="scanSub">请把面部对准画面中央，并自然眨一次眼</div>
+        </div>
+
+        <button class="btn btn-scan" id="scanBtn">执行人脸校验</button>
+        <div class="status" id="status"></div>
+        <a class="back" href="./index.html">← 返回观众大厅</a>
+    </div>
+
+    <script>
+        const btn = document.getElementById('scanBtn');
+        const area = document.getElementById('scanArea');
+        const icon = document.getElementById('scanIcon');
+        const sub = document.getElementById('scanSub');
+        const status = document.getElementById('status');
+
+        // 已是导播则直接放行
+        (async function checkExisting() {
+            try {
+                const r = await fetch('/api/whoami', { cache: 'no-store' });
+                const data = await r.json();
+                if (data.role === 'director') window.location.replace('./admin_dashboard.html');
+            } catch (e) {}
+        })();
+
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            area.classList.add('scanning');
+            icon.textContent = '📡';
+            sub.textContent = '请保持面部不动，正在采集特征...';
+            status.style.color = 'var(--ok)';
+            status.textContent = '正在校验（约数秒）...';
+            try {
+                const r = await fetch('/api/face_verify', { method: 'POST' });
+                const data = await r.json();
+                if (data.success) {
+                    status.textContent = (data.message || '校验通过') + '，正在进入导播台...';
+                    setTimeout(() => window.location.replace('./admin_dashboard.html'), 700);
+                    return;
+                }
+                status.style.color = 'var(--err)';
+                status.textContent = data.message || '人脸校验未通过，请重试';
+            } catch (e) {
+                status.style.color = 'var(--err)';
+                status.textContent = '无法连接服务器 / 摄像头，请检查后端';
+            }
+            area.classList.remove('scanning');
+            icon.textContent = '📷';
+            sub.textContent = '活体识别就绪，请正对摄像头';
+            btn.disabled = false;
+        });
+    </script>
+</body>
+</html>

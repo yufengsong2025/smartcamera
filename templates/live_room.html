@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园辩论赛</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Serif+SC:wght@600;700;900&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --pro-color: #b91c1c;
+            --con-color: #1d4ed8;
+            --host-color: #b4860b;
+            --text-main: #1f2937;
+            --text-sub: #6b7280;
+            --bg-panel: rgba(255, 255, 255, 0.85);
+        }
+        body { 
+            font-family: 'Inter', 'PingFang SC', sans-serif; 
+            color: var(--text-main); 
+            min-height: 100vh; 
+            background: linear-gradient(rgba(245, 246, 250, 0.88), rgba(245, 246, 250, 0.95)),
+                        url('./public_bg.png') center/cover fixed;
+            overflow-x: hidden;
+        }
+        .top-nav { height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; background: rgba(255,255,255,0.6); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(0,0,0,0.05); box-shadow: 0 2px 10px rgba(0,0,0,0.02);}
+        .back-btn { background: #fff; border: 1px solid #e5e7eb; color: var(--text-main); padding: 6px 20px; border-radius: 20px; font-weight: 700; font-size: 13px; cursor: pointer; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.02);}
+        .back-btn:hover { background: #f3f4f6; }
+        .battle-container { display: flex; gap: 24px; max-width: 1600px; margin: 20px auto; padding: 0 20px; align-items: stretch; height: calc(100vh - 100px); }
+        .tactical-board { width: 280px; display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; justify-content: center; }
+        .topic-card { background: var(--bg-panel); backdrop-filter: blur(10px); border: 1px solid rgba(0,0,0,0.05); border-radius: 16px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.04); }
+        .topic-title { font-family: 'Noto Serif SC', serif; font-size: 20px; font-weight: 900; line-height: 1.4; color: var(--text-main); margin-top: 6px; }
+        .player-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 15px; position: relative; overflow: hidden; transition: 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.03);}
+        .player-card.pro { border-left: 4px solid var(--pro-color); }
+        .player-card.con { border-right: 4px solid var(--con-color); }
+        .player-card.speaking { box-shadow: 0 0 20px rgba(180, 134, 11, 0.15); border-color: var(--host-color); transform: translateY(-2px);}
+        .player-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+        .avatar-circle { width: 44px; height: 44px; background: #f3f4f6; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 20px; border: 2px solid #e5e7eb; }
+        .pro .avatar-circle { border-color: var(--pro-color); color: var(--pro-color); }
+        .con .avatar-circle { border-color: var(--con-color); color: var(--con-color); }
+        .stat-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-sub); margin-top: 8px; font-weight: 700; }
+        .stat-bar { flex: 1; height: 5px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+        .stat-fill { height: 100%; border-radius: 3px; }
+        .pro .stat-fill { background: var(--pro-color); }
+        .con .stat-fill { background: var(--con-color); }
+        .center-stage { flex: 1; display: flex; flex-direction: column; gap: 15px; min-width: 0; }
+        .clash-header { display: flex; align-items: center; justify-content: center; gap: 30px; padding: 10px 0; }
+        .side-name { font-size: 32px; font-weight: 900; font-family: 'Noto Serif SC', serif; letter-spacing: 2px; }
+        .side-name.pro { color: var(--pro-color); }
+        .side-name.con { color: var(--con-color); }
+        .fist-arena { display: flex; align-items: center; font-size: 40px; position: relative; }
+        .fist-l { animation: punchL 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite alternate; display: inline-block; }
+        .fist-r { animation: punchR 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite alternate; display: inline-block; }
+        .boom { position: absolute; left: 50%; top: 50%; margin-left: -20px; margin-top: -24px; animation: shockwave 0.6s ease-out infinite alternate; z-index: -1; }
+        @keyframes punchL { 0% { transform: translateX(-25px) rotate(-10deg); opacity: 0.8; } 100% { transform: translateX(5px) rotate(0); opacity: 1; } }
+        @keyframes punchR { 0% { transform: translateX(25px) rotate(10deg); opacity: 0.8; } 100% { transform: translateX(-5px) rotate(0); opacity: 1; } }
+        @keyframes shockwave { 0% { transform: scale(0.5); opacity: 0; } 80% { opacity: 1; filter: drop-shadow(0 0 15px #f59e0b); } 100% { transform: scale(1.6); opacity: 0; } }
+        .video-container { 
+            width: 100%; aspect-ratio: 16/9; background: #0a0a0a; border-radius: 16px; overflow: hidden; 
+            position: relative; border: 1px solid #1f2937; box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+            transition: all 0.5s ease;
+        }
+        .video-container img { width: 100%; height: 100%; object-fit: contain; }
+        .glow-pro { box-shadow: -20px 0 60px -15px rgba(185, 28, 28, 0.3), 0 20px 40px rgba(0,0,0,0.15); border-left: 2px solid var(--pro-color); }
+        .glow-con { box-shadow: 20px 0 60px -15px rgba(29, 78, 216, 0.3), 0 20px 40px rgba(0,0,0,0.15); border-right: 2px solid var(--con-color); }
+        .live-badge { position: absolute; top: 20px; right: 20px; background: #ef4444; color: white; padding: 4px 12px; border-radius: 6px; font-weight: 800; font-size: 11px; letter-spacing: 1px; animation: pulse 1.5s infinite; box-shadow: 0 4px 10px rgba(239,68,68,0.3); }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+        .status-bar { background: var(--bg-panel); backdrop-filter: blur(10px); border-radius: 12px; padding: 15px 20px; border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 4px 15px rgba(0,0,0,0.02);}
+        .tug-container { width: 100%; height: 8px; background: #e5e7eb; border-radius: 4px; display: flex; overflow: hidden; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); position: relative; }
+        .tug-pro { height: 100%; background: var(--pro-color); transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .tug-con { height: 100%; background: var(--con-color); transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .tug-pro::after { content: ''; position: absolute; right: 0; top: -5px; bottom: -5px; width: 3px; background: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.8); z-index: 10; }
+        .tug-labels { display: flex; justify-content: space-between; margin-top: 8px; font-size: 13px; font-weight: 800; font-family: 'Inter', monospace; }
+        .interaction-panel { width: 320px; background: var(--bg-panel); backdrop-filter: blur(12px); border-radius: 16px; border: 1px solid rgba(0,0,0,0.05); display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.04);}
+        .panel-header { padding: 16px 20px; border-bottom: 1px solid rgba(0,0,0,0.05); font-weight: 800; font-size: 15px; color: var(--text-main); display: flex; align-items: center; gap: 8px; font-family: 'Noto Serif SC', serif;}
+        .panel-header::before { content: ''; width: 4px; height: 14px; background: var(--host-color); border-radius: 2px; }
+        .danmaku-box { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+        .danmaku-box::-webkit-scrollbar { width: 4px; }
+        .danmaku-box::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
+        .d-item { font-size: 13px; font-weight: 600; line-height: 1.5; word-wrap: break-word; animation: slideUp 0.3s ease-out; }
+        .d-item .time { color: #9ca3af; font-size: 11px; margin-right: 6px; font-family: monospace; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .action-zone { padding: 15px; background: #fff; border-top: 1px solid rgba(0,0,0,0.05); }
+        .gift-row { display: flex; gap: 8px; margin-bottom: 12px; }
+        .btn-gift { flex: 1; background: #f3f4f6; border: 1px solid #e5e7eb; color: var(--text-main); padding: 8px 0; border-radius: 8px; font-size: 18px; cursor: pointer; transition: 0.2s;}
+        .btn-gift:hover { background: #e5e7eb; transform: translateY(-2px); }
+        .btn-gift:active { transform: scale(0.95); }
+        .input-row { display: flex; gap: 8px; margin-bottom: 12px; }
+        .input-row input { flex: 1; background: #f9fafb; border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; color: var(--text-main); outline: none; font-size: 13px; transition: 0.3s; }
+        .input-row input:focus { border-color: var(--host-color); box-shadow: 0 0 0 3px rgba(180, 134, 11, 0.1); }
+        .btn-send { background: var(--text-main); color: #fff; border: none; padding: 0 20px; border-radius: 8px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+        .btn-send:hover { background: #374151; }
+        .support-row { display: flex; gap: 8px; }
+        .btn-sup { flex: 1; padding: 10px 0; border-radius: 8px; font-weight: 700; border: none; cursor: pointer; font-size: 13px; transition: 0.2s; color: white; }
+        .btn-sup.pro { background: #fef2f2; border: 1px solid #fecaca; color: var(--pro-color); }
+        .btn-sup.pro:hover { background: var(--pro-color); color: white; box-shadow: 0 4px 12px rgba(185, 28, 28, 0.2); }
+        .btn-sup.con { background: #eff6ff; border: 1px solid #bfdbfe; color: var(--con-color); }
+        .btn-sup.con:hover { background: var(--con-color); color: #fff; box-shadow: 0 4px 12px rgba(29, 78, 216, 0.2); }
+        .feedback-pop { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); font-size: 50px; font-weight: 900; pointer-events: none; z-index: 1000; animation: popStrike 1s forwards; font-family: 'Noto Serif SC', serif; text-shadow: 0 4px 20px rgba(0,0,0,0.3);}
+        @keyframes popStrike { 0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; filter: blur(5px); } 15% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; filter: blur(0); } 100% { transform: translate(-50%, -100%) scale(1); opacity: 0; filter: blur(2px); } }
+        /* 追加到 live_room.html 的 <style> 标签最底部 */
+        @media (max-width: 1200px) {
+       .battle-container { 
+        flex-direction: column; /* 屏幕不够宽时，变成上下三段式 */
+        height: auto; 
+      }
+    .info-panel-left, .danmaku-panel-right { 
+        width: 100%; /* 面板宽度释放为 100% */
+        flex-shrink: 1;
+    }
+    .danmaku-panel-right { height: 400px; /* 限制弹幕区高度 */ }
+}
+    </style>
+</head>
+<body>
+    <div class="top-nav">
+        <button class="back-btn" onclick="window.location.replace('./index.html')">◀ 返回大厅</button>
+        <div style="font-size: 13px; color: var(--text-sub); font-weight: 600;">
+            欢迎进入 <strong style="color: var(--text-main);">辩论赛直播间</strong>
+        </div>
+    </div>
+    <div class="battle-container">
+        <div class="tactical-board">
+            <div class="topic-card">
+                <div style="font-size:12px; color:var(--text-sub); font-weight:700; letter-spacing:1px;">核心辩题</div>
+                <div class="topic-title" id="topicDisplay">加载中...</div>
+            </div>
+            <div style="font-size:12px; color:var(--text-sub); font-weight:700; margin-top:5px; padding-left:5px;">正方代表</div>
+            <div class="player-card pro" id="cardPro">
+                <div class="player-header">
+                    <div class="avatar-circle">👨‍⚖️</div>
+                    <div>
+                        <div style="font-size:15px; font-weight:800; color:var(--text-main);" id="proName">---</div>
+                        <div style="font-size:12px; color:var(--text-sub); font-weight:600; margin-top:2px;">一辩 / 立论阐述</div>
+                    </div>
+                </div>
+                <div class="stat-row">论证烈度 <div class="stat-bar"><div class="stat-fill" style="width: 85%;"></div></div></div>
+                <div class="stat-row">逻辑密度 <div class="stat-bar"><div class="stat-fill" style="width: 72%;"></div></div></div>
+            </div>
+            <div style="font-size:12px; color:var(--text-sub); font-weight:700; margin-top:5px; padding-left:5px;">反方代表</div>
+            <div class="player-card con" id="cardCon">
+                <div class="player-header">
+                    <div class="avatar-circle">👩‍⚖️</div>
+                    <div>
+                        <div style="font-size:15px; font-weight:800; color:var(--text-main);" id="conName">---</div>
+                        <div style="font-size:12px; color:var(--text-sub); font-weight:600; margin-top:2px;">一辩 / 防守反击</div>
+                    </div>
+                </div>
+                <div class="stat-row">论证烈度 <div class="stat-bar"><div class="stat-fill" style="width: 68%;"></div></div></div>
+                <div class="stat-row">逻辑密度 <div class="stat-bar"><div class="stat-fill" style="width: 90%;"></div></div></div>
+            </div>
+        </div>
+        <div class="center-column" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 0 20px;">
+            
+            <!-- 视觉重调后的 VS 文本区域 -->
+            <div class="vs-text" style="display: flex; align-items: center; justify-content: center; gap: 24px; margin-bottom: 35px; width: 100%;">
+                <span style="color: #ef4444; font-weight: 900; font-size: 32px; text-shadow: 0 3px 6px rgba(239,68,68,0.3);">正方</span>
+                
+                <!-- 确保你的 static/images/ 目录下真真实实地躺着 icon_fist.png -->
+    <img src="../static/images/icon_fist.png" alt="" style="height: 45px; filter: drop-shadow(0 0 8px rgba(239,68,68,0.5));">
+    
+    <span style="font-weight: 900; font-size: 38px; color: #4b5563; font-style: italic; letter-spacing: 2px; margin: 0 15px;">VS</span>
+    
+    <!-- 利用镜像翻转反向拳头 -->
+    <img src="../static/images/icon_fist.png" alt="" style="height: 45px; transform: scaleX(-1); filter: drop-shadow(0 0 8px rgba(59,130,246,0.5));">
+                <span style="color: #3b82f6; font-weight: 900; font-size: 32px; text-shadow: 0 3px 6px rgba(59,130,246,0.3);">反方</span>
+            </div>
+
+            <!-- 原来的视频流容器放在这里 -->
+            <div class="video-container" id="videoContainer" style="width: 100%; position: relative; border-radius: 12px; overflow: hidden;">
+                <div class="live-badge" id="liveBadge" style="display:none;">现场直播</div>
+                <img id="videoStream" src="" alt="等待视讯流接入..." style="opacity: 0.8; width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000;">
+            </div>
+
+            <!-- 原来的底部支持率状态条放在这里 -->
+            <div class="status-bar" style="width: 100%; margin-top: 15px;">
+                <!-- 保持你原来的状态条内部代码不动 -->
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 12px; font-weight: 700;">
+                    <span style="color: #ef4444;">正方支持率</span>
+                    <span style="font-weight: 900; color: #111827;">实时支持率</span>
+                    <span style="color: #3b82f6;">反方支持率</span>
+                </div>
+                <div class="tug-container">
+                    <div class="tug-pro" id="tugPro" style="width: 50%;"></div>
+                    <div class="tug-con" id="tugCon" style="width: 50%;"></div>
+                </div>
+                <div class="tug-labels">
+                    <span style="color:var(--pro-color);" id="pctPro">50.0%</span>
+                    <span style="color:var(--con-color);" id="pctCon">50.0%</span>
+                </div>
+            </div>
+        </div>
+        <div class="interaction-panel">
+            <div class="panel-header">弹幕</div>
+            <div class="danmaku-box" id="danmakuList">
+                <div class="d-item" style="color:var(--text-sub); text-align:center; font-size:12px;">系统：观赛通道已安全连接</div>
+            </div>
+            <div class="action-zone">
+                <div style="font-size:12px; color:var(--text-sub); font-weight:700; margin-bottom:8px;">礼物</div>
+                <div class="gift-options" style="display: flex; gap: 10px; margin-bottom: 15px;">
+    <!-- 礼物 1：咖啡 -->
+    <button class="gift-btn" onclick="fireSupply(1)" style="flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #e5e7eb; background: #fff; cursor: pointer; transition: 0.2s;">
+        <img src="../static/images/icon_coffee.png" style="height: 24px; margin: 0 auto; display: block;">
+    </button>
+    <!-- 礼物 2：鲜花 -->
+    <button class="gift-btn" onclick="fireSupply(2)" style="flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #e5e7eb; background: #fff; cursor: pointer; transition: 0.2s;">
+        <img src="../static/images/icon_flower.png" style="height: 24px; margin: 0 auto; display: block;">
+    </button>
+    <!-- 礼物 3：典籍 -->
+    <button class="gift-btn" onclick="fireSupply(3)" style="flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #e5e7eb; background: #fff; cursor: pointer; transition: 0.2s;">
+        <img src="../static/images/icon_book.png" style="height: 24px; margin: 0 auto; display: block;">
+    </button>
+            </div>
+                <div class="input-gateway" style="width: 100%; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px;">
+            <div class="mode-selector" style="display: flex; gap: 12px; font-size: 13px; font-weight: 700;">
+                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer; color: var(--text-sub);">
+                    <input type="radio" name="chatMode" value="normal" checked style="accent-color: #2563eb;"> 🌐 普通弹幕
+                </label>
+                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer; color: #f97316;">
+                    <input type="radio" name="chatMode" value="ai" style="accent-color: #f97316;"> 🤖 AI 智能提问
+                </label>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <input type="text" id="danmakuInput" placeholder="输入观点，或切换至 AI 模式向大模型提问..." style="flex: 1; padding: 8px 12px; border-radius: 6px; border: 1px solid #4b5563; background: transparent; color: var(--text-main); outline: none; font-size: 13px;">
+                <button class="btn-send" onclick="fireDanmaku()" style="padding: 8px 16px; border-radius: 6px; border: none; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer;">发送</button>
+            </div>
+        </div>
+                <div class="support-row">
+                    <button class="btn-sup pro" onclick="tugPower('pro')">👍 支持正方</button>
+                    <button class="btn-sup con" onclick="tugPower('con')">👍 支持反方</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================= 初始化默认辩题（仅当未曾设置时）=================
+        if (!localStorage.getItem('debate_topic')) {
+            localStorage.setItem('debate_topic', '人工智能是否威胁人类？');
+            localStorage.setItem('debate_pro', '陈铭');
+            localStorage.setItem('debate_con', '马薇薇');
+        }
+
+        // ================= 实时同步辩题信息到界面 =================
+        function loadDebateInfo() {
+            const topic = localStorage.getItem('debate_topic') || '人工智能是否威胁人类？';
+            const pro = localStorage.getItem('debate_pro') || '陈铭';
+            const con = localStorage.getItem('debate_con') || '马薇薇';
+            document.getElementById('topicDisplay').innerText = topic;
+            document.getElementById('proName').innerText = pro;
+            document.getElementById('conName').innerText = con;
+        }
+        loadDebateInfo();
+
+        // 定时从后端获取辩题
+        setInterval(async () => {
+    try {
+        const resp = await fetch('/api/shared/get');
+        const shared = await resp.json();
+        if (shared.debate_topic) {
+            localStorage.setItem('debate_topic', shared.debate_topic);
+            localStorage.setItem('debate_pro', shared.debate_pro || '');
+            localStorage.setItem('debate_con', shared.debate_con || '');
+        }
+        // 也可同步支持率等
+    } catch (e) {}
+    // 更新界面
+    loadDebateInfo();
+}, 2000);
+
+        // 跨标签页实时更新
+        window.addEventListener('storage', function(e) {
+            if (e.key && (e.key === 'debate_topic' || e.key === 'debate_pro' || e.key === 'debate_con')) {
+                loadDebateInfo();
+            }
+        });
+
+        // ================= 红蓝拔河与支持率系统 =================
+        if (!localStorage.getItem('nexus_mvp_dut')) localStorage.setItem('nexus_mvp_dut', '100');
+        if (!localStorage.getItem('nexus_mvp_neu')) localStorage.setItem('nexus_mvp_neu', '100');
+
+        function updateTugOfWar() {
+            let pVotes = parseInt(localStorage.getItem('nexus_mvp_dut') || '100');
+            let cVotes = parseInt(localStorage.getItem('nexus_mvp_neu') || '100');
+            let total = pVotes + cVotes;
+            if(total === 0) { pVotes = 1; cVotes = 1; total = 2; }
+            let pPct = ((pVotes / total) * 100).toFixed(1);
+            let cPct = ((cVotes / total) * 100).toFixed(1);
+            document.getElementById('tugPro').style.width = pPct + '%';
+            document.getElementById('tugCon').style.width = cPct + '%';
+            document.getElementById('pctPro').innerText = pPct + '%';
+            document.getElementById('pctCon').innerText = cPct + '%';
+        }
+        updateTugOfWar();
+        window.addEventListener('storage', updateTugOfWar);
+
+        function tugPower(side) {
+            let key = side === 'pro' ? 'nexus_mvp_dut' : 'nexus_mvp_neu';
+            let current = parseInt(localStorage.getItem(key) || '100');
+            localStorage.setItem(key, current + 15);
+            updateTugOfWar();
+            const text = side === 'pro' ? '掷地有声!' : '稳如泰山!';
+            const color = side === 'pro' ? 'var(--pro-color)' : 'var(--con-color)';
+            triggerPopFeedback(text, color);
+            appendDanmaku(`[系统] 观众强烈支持了 ${side === 'pro' ? '正方观点' : '反方观点'}`, side);
+        
+            const votes = {
+    votes_pro: parseInt(localStorage.getItem('nexus_mvp_dut') || '0'),
+    votes_con: parseInt(localStorage.getItem('nexus_mvp_neu') || '0')
+};
+fetch('/api/shared/update', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(votes)
+}).catch(() => {});
+        }
+
+        function fireSupply(giftId) {
+            let giftName = '';
+            let giftIconUrl = '';
+
+            // 1. 严格条件分支映射
+            if (giftId === 1) {
+                giftName = '咖啡';
+                giftIconUrl = '../static/images/icon_coffee.png';
+            } else if (giftId === 2) {
+                giftName = '鲜花';
+                giftIconUrl = '../static/images/icon_flower.png';
+            } else if (giftId === 3) {
+                giftName = '典籍';
+                giftIconUrl = '../static/images/icon_book.png';
+            }
+
+            // 2. 保护底层数据总线 (推送给导播台吞吐量监控)
+            const giftObj = { name: giftName, timestamp: Date.now() };
+            localStorage.setItem('nexus_latest_gift', JSON.stringify(giftObj));
+
+            // 3. 触发画面中央的文本反馈
+            triggerPopFeedback('送出 ' + giftName, '#d97706');
+
+            // 4. 将本地图片封装为 HTML，推送至弹幕区 (UI表现层)
+            const giftHtml = `<img src="${giftIconUrl}" style="height: 18px; vertical-align: sub; margin-left: 6px;">`;
+            appendDanmaku(`送出了支持鼓励 ${giftHtml}`, 'gift');
+        
+            // 同步到后端
+            fetch('/api/shared/update', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ latest_gift: giftObj })
+}).catch(() => {});
+        
+        }
+async function fireDanmaku() {
+            const inputEl = document.getElementById('danmakuInput');
+            const text = inputEl.value.trim();
+            if (!text) return;
+
+            // 获取当前选中的模式 (normal 或 ai)
+            const mode = document.querySelector('input[name="chatMode"]:checked').value;
+            const username = localStorage.getItem('nexus_username') || '匿名观众';
+
+            if (mode === 'normal') {
+                // 1. 普通弹幕逻辑
+                appendDanmaku(`[${username}]: ${text}`, 'user');
+                inputEl.value = '';
+            } else {
+                // 2. AI 提问模式
+                appendDanmaku(`❓ [${username} 提问]: ${text}`, 'pro');
+                inputEl.value = '';
+                
+                // 插入正在思考的占位符 (利用时间戳生成唯一 ID 以便后续移除)
+                const aiLoadingId = 'ai-loading-' + Date.now();
+                appendDanmaku(`🤖 [系统枢纽]: 正在调用大模型算力，请稍候...`, 'host', aiLoadingId);
+
+                try {
+                    // 1. 从前端本地缓存中抓取当前的真实辩题数据
+                    const currentTopic = localStorage.getItem('debate_topic') || '未设置辩题';
+                    const currentPro = localStorage.getItem('debate_pro') || '正方';
+                    const currentCon = localStorage.getItem('debate_con') || '反方';
+
+                    // 2. 将数据全景打包，随提问一起打入后端总线
+                    const response = await fetch('/api/ai_chat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            question: text, 
+                            user: username,
+                            topic: currentTopic,
+                            pro: currentPro,
+                            con: currentCon
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    // 移除 Loading 状态
+                    const loadingEl = document.getElementById(aiLoadingId);
+                    if (loadingEl) loadingEl.remove();
+
+                    // 渲染 AI 的真实回答
+                    if (result.success) {
+                        appendDanmaku(`🤖 [DeepSeek]: ${result.answer}`, 'con');
+                    } else {
+                        appendDanmaku(`🤖 [系统警告]: ${result.message}`, 'host');
+                    }
+                } catch (error) {
+                    console.error("AI 链路断开:", error);
+                    const loadingEl = document.getElementById(aiLoadingId);
+                    if (loadingEl) loadingEl.remove();
+                    appendDanmaku(`🤖 [致命错误]: 无法连接到边缘网关，请求超时。`, 'host');
+                }
+            }
+        }
+
+        // 修改原有的 appendDanmaku 函数，让其支持第三个参数 (id)，方便操作 DOM
+        function appendDanmaku(text, type, optionalId = '') {
+            const colors = { pro: 'var(--pro-color)', con: 'var(--con-color)', host: 'var(--host-color)', user: 'var(--text-main)', gift: '#d97706' };
+            const time = new Date().toTimeString().slice(0,5);
+            const box = document.getElementById('danmakuList');
+            
+            // 加入可选的 id 属性
+            const html = `<div class="d-item" ${optionalId ? `id="${optionalId}"` : ''} style="color: ${colors[type] || 'var(--text-main)'};"><span class="time">[${time}]</span> ${text}</div>`;
+            box.insertAdjacentHTML('beforeend', html);
+            box.scrollTop = box.scrollHeight;
+            
+            // 数据总线监测统计
+            let dCount = parseInt(localStorage.getItem('nexus_danmaku_total') || '0');
+            localStorage.setItem('nexus_danmaku_total', dCount + 1);
+            localStorage.setItem('nexus_latest_msg', JSON.stringify({text: text, timestamp: Date.now()}));
+        
+            // 同步到后端
+            fetch('/api/shared/update', {
+    method: 'POST', 
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+        latest_msg: { text, timestamp: Date.now() },
+        danmaku_total: parseInt(localStorage.getItem('nexus_danmaku_total') || '0')
+    })
+}).catch(() => {});
+        }
+        document.getElementById('danmakuInput').addEventListener('keypress', (e) => { if(e.key === 'Enter') fireDanmaku(); });
+
+        function triggerPopFeedback(text, color) {
+            const pop = document.createElement('div');
+            pop.className = 'feedback-pop';
+            pop.style.color = color;
+            pop.textContent = text;
+            document.body.appendChild(pop);
+            setTimeout(() => pop.remove(), 1000);
+        }
+
+        // ================= 视频流与环境光自动切换 =================
+        setInterval(() => {
+            let status = localStorage.getItem('stream_status') || 'OFFLINE';
+            const img = document.getElementById('videoStream');
+            const badge = document.getElementById('liveBadge');
+            if (status === 'LIVE') {
+                img.src = '/video_feed';
+                img.style.opacity = '1';
+                badge.style.display = 'block';
+            } else {
+                img.src = '';
+                img.style.opacity = '0.1';
+                badge.style.display = 'none';
+            }
+        }, 1000);
+
+        setInterval(() => {
+            const cardPro = document.getElementById('cardPro');
+            const cardCon = document.getElementById('cardCon');
+            const videoBox = document.getElementById('videoContainer');
+            cardPro.classList.remove('speaking');
+            cardCon.classList.remove('speaking');
+            videoBox.className = 'video-container';
+            const rand = Math.floor(Math.random() * 5);
+            if(rand === 0 || rand === 1) {
+                cardPro.classList.add('speaking');
+                videoBox.classList.add('glow-pro');
+            } else if (rand === 2 || rand === 3) {
+                cardCon.classList.add('speaking');
+                videoBox.classList.add('glow-con');
+            }
+        }, 3000);
+    </script>
+</body>
+</html>

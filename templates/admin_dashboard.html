@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>导播枢纽</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Serif+SC:wght@600;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --academic-red: #8b1830;    
+            --academic-blue: #1e3a8a;   
+            --academic-gold: #b4860b;   
+            --bg-base: #f8f9fa;         
+            --panel-bg: #ffffff;        
+            --text-main: #1f2937;       
+            --text-sub: #6b7280;        
+            --border-line: #e5e7eb;     
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            background-color: var(--bg-base); 
+            color: var(--text-main); 
+            height: 100vh; overflow: hidden; display: flex; flex-direction: column; 
+            font-family: 'Inter', 'PingFang SC', sans-serif;
+            background-image: radial-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .top-bar { 
+            height: 65px; background: var(--panel-bg); border-bottom: 3px solid var(--academic-red); 
+            display: flex; justify-content: space-between; align-items: center; padding: 0 30px; 
+            z-index: 10; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        }
+        .sys-logo { 
+            font-family: 'Noto Serif SC', serif; font-size: 24px; font-weight: 900; 
+            color: var(--academic-red); display: flex; align-items: center; gap: 12px; letter-spacing: 1px;
+        }
+        .sys-logo span { 
+            color: var(--academic-blue); font-size: 13px; font-family: 'Inter', sans-serif; 
+            font-weight: 700; padding: 3px 10px; background: #eff6ff; border-radius: 20px; letter-spacing: 0;
+        }
+        
+        .sys-status { display: flex; gap: 35px; font-size: 13px; font-weight: 600; color: var(--text-sub); }
+        .sys-status strong { color: var(--academic-blue); font-weight: 800;}
+        .sys-status .warning { color: var(--academic-red); animation: smoothBlink 2.5s infinite; }
+        @keyframes smoothBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        .btn-exit { 
+            background: #fff; border: 1px solid var(--border-line); color: var(--text-main); 
+            font-size: 13px; font-weight: 700; padding: 8px 24px; cursor: pointer; 
+            transition: 0.2s; border-radius: 30px; box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+        }
+        .btn-exit:hover { background: #f3f4f6; color: var(--academic-red); border-color: #d1d5db; }
+
+        .dashboard-core { 
+            flex: 1; display: flex; gap: 24px; padding: 24px 30px; height: calc(100vh - 65px);
+        }
+
+        .vision-matrix { flex: 6; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+        
+        .pgm-container { 
+            flex: 7; background: #0a0a0a; border-radius: 12px; 
+            position: relative; display: flex; justify-content: center; align-items: center; 
+            overflow: hidden; transition: 0.3s; box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            border: 1px solid #1f2937;
+        }
+        .pgm-container.live { border: 2px solid var(--academic-red); box-shadow: 0 15px 40px rgba(139, 24, 48, 0.2); }
+        
+        .pgm-live-feed { width: 100%; height: 100%; object-fit: contain; z-index: 2; position: absolute; opacity: 0.2; transition: 0.5s; filter: grayscale(20%);}
+        .pgm-container.live .pgm-live-feed { opacity: 1; filter: grayscale(0%);}
+
+        .tally-indicator { 
+            position: absolute; top: 20px; left: 20px; background: rgba(255,255,255,0.9); border: 1px solid var(--border-line);
+            padding: 6px 16px; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 800; 
+            color: var(--text-sub); z-index: 10; display: flex; align-items: center; gap: 8px; border-radius: 30px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .pgm-container.live .tally-indicator { background: var(--academic-red); color: #fff; border-color: var(--academic-red); }
+        .pgm-container.live .tally-indicator::before { 
+            content: ''; width: 8px; height: 8px; background: #fff; border-radius: 50%; 
+            animation: smoothBlink 1.5s infinite;
+        }
+        
+        .pgm-standby-text { font-family: 'Noto Serif SC', serif; font-size: 28px; font-weight: 800; color: #4b5563; letter-spacing: 2px; z-index: 5; }
+
+        /* 一键全景按钮样式 */
+        .wide-mode-btn {
+            position: absolute; bottom: 20px; right: 20px; z-index: 15;
+            background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 30px;
+            padding: 8px 20px; color: white; font-size: 13px; font-weight: 700;
+            cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 6px;
+        }
+        .wide-mode-btn:hover { background: rgba(255,255,255,0.3); }
+        .wide-mode-btn.active { background: #10b981; border-color: #10b981; color: #000; }
+        .wide-mode-btn::before { content: '🌐'; font-size: 16px; }
+
+        .pvw-row { flex: 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .pvw-cell { 
+            background: #111827; border-radius: 12px; position: relative; display: flex; justify-content: center; align-items: center; 
+            transition: 0.2s; overflow: hidden; border: 1px solid #374151; box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+            cursor: pointer;
+        }
+        .pvw-cell.active-cam { border: 2px solid var(--academic-blue); background: #0f172a;}
+        .cam-label { position: absolute; top: 12px; left: 15px; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 700; color: #9ca3af; background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: 6px; z-index: 2;}
+        .pvw-cell.active-cam .cam-label { color: #fff; background: var(--academic-blue); }
+        .pvw-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .lock-indicator {
+            position: absolute; top: 12px; right: 12px; color: #10b981; font-weight: bold; font-size: 16px; z-index: 3; display: none;
+        }
+
+        .data-hub { flex: 2.5; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+        .hub-panel { background: var(--panel-bg); border: 1px solid var(--border-line); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.03); }
+        
+        .panel-title { 
+            font-family: 'Noto Serif SC', serif; font-size: 15px; font-weight: 800; color: var(--text-main); 
+            padding: 16px 20px; border-bottom: 1px solid var(--border-line); background: #fdfdfc; 
+            display: flex; align-items: center; gap: 8px;
+        }
+        .panel-title::before { content: ''; width: 4px; height: 14px; background: var(--academic-red); border-radius: 2px; }
+
+        .echart-box { flex: 1; min-height: 180px; width: 100%; padding: 10px; }
+
+        .terminal-box { 
+            flex: 1.5; background: #f9fafb; font-family: 'Inter', monospace; font-size: 12px; padding: 16px; 
+            overflow-y: auto; color: var(--text-main); border-top: 1px solid var(--border-line);
+        }
+        .terminal-box::-webkit-scrollbar { width: 4px; }
+        .terminal-box::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px;}
+        .log-line { margin-bottom: 8px; line-height: 1.5; border-bottom: 1px dashed #e5e7eb; padding-bottom: 8px;}
+        .log-line .time { color: var(--text-sub); margin-right: 10px; font-size: 11px; }
+        .log-line .info { color: var(--academic-blue); font-weight: 600;}
+        .log-line .warn { color: var(--academic-gold); font-weight: 600;}
+        .log-line .crit { color: var(--academic-red); font-weight: 800; }
+
+        .control-panel { flex: 1.5; min-width: 240px; display: flex; flex-direction: column; gap: 20px; }
+        
+        .control-card { background: var(--panel-bg); border: 1px solid var(--border-line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.03);}
+        .control-header { font-family: 'Noto Serif SC', serif; font-size: 16px; font-weight: 800; color: var(--text-main); border-bottom: 1px solid var(--border-line); padding-bottom: 12px; display: flex; align-items: center; gap: 8px;}
+        .control-header::before { content: '❖'; color: var(--academic-gold); font-size: 14px;}
+
+        .btn-hardware { 
+            width: 100%; padding: 16px; font-size: 15px; font-weight: 800;
+            cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden;
+            font-family: 'Inter', sans-serif; border-radius: 10px;
+        }
+        .btn-hardware:active { transform: scale(0.98); }
+        
+        .btn-stream { background: #f3f4f6; color: var(--academic-blue); border: 1px solid #d1d5db; }
+        .btn-stream:hover { background: #e5e7eb; }
+        .btn-stream.active { background: var(--academic-red); color: #fff; border-color: var(--academic-red); box-shadow: 0 8px 20px rgba(139,24,48,0.3); }
+        
+        .btn-cut { background: #fff; border: 1px solid var(--border-line); color: var(--text-sub); font-size: 13px; padding: 12px;}
+        .btn-cut:hover { background: #fef2f2; color: var(--academic-red); border-color: #fca5a5; }
+
+        .data-display { background: #f8f9fa; border: 1px solid var(--border-line); padding: 12px; border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 20px; font-weight: 900; color: var(--academic-blue); text-align: center; }
+        
+        .input-group label { display: block; font-size: 12px; color: var(--text-sub); margin-bottom: 6px; font-weight: 700;}
+        .input-group input { width: 100%; background: #fff; border: 1px solid #d1d5db; padding: 10px 12px; border-radius: 8px; color: var(--text-main); font-size: 13px; outline: none; transition: 0.2s; font-family: 'Inter', sans-serif;}
+        .input-group input:focus { border-color: var(--academic-blue); box-shadow: 0 0 0 3px rgba(30,58,138,0.1); }
+        
+        .btn-save { width: 100%; padding: 12px; background: #eff6ff; border: 1px solid #bfdbfe; color: var(--academic-blue); font-weight: 700; border-radius: 8px; cursor: pointer; font-size: 13px; transition: 0.2s;}
+        .btn-save:hover { background: var(--academic-blue); color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="sys-logo">导播枢纽</span></div>
+        <button class="btn-exit" onclick="exitConsole()">退出登录</button>
+    </div>
+
+    <div class="dashboard-core">
+        
+        <div class="vision-matrix">
+            <div class="pgm-container" id="pgm-monitor">
+                <div class="tally-indicator" id="tally-label">未开播</div>
+                <img id="pgm-live-feed" class="pgm-live-feed" src="" alt="">
+                <div class="pgm-standby-text" id="pgm-text">等待接入</div>
+
+                <!-- 一键全景按钮 -->
+                <button class="wide-mode-btn" id="btn-wide-mode" onclick="toggleWideMode()">全景</button>
+            </div>
+            
+            <div class="pvw-row">
+                <div class="pvw-cell active-cam" id="cam-01" onclick="toggleLock(this, 0)">
+                    <div class="cam-label">正方机位</div>
+                    <img class="pvw-img" src="/pvw_feed/0">
+                    <span class="lock-indicator" id="lock-0">🔒</span>
+                </div>
+                <div class="pvw-cell" id="cam-02" onclick="toggleLock(this, 1)">
+                    <div class="cam-label">主持人机位</div>
+                    <img class="pvw-img" src="/pvw_feed/1">
+                    <span class="lock-indicator" id="lock-1">🔒</span>
+                </div>
+                <div class="pvw-cell" id="cam-03" onclick="toggleLock(this, 2)">
+                    <div class="cam-label">反方机位</div>
+                    <img class="pvw-img" src="/pvw_feed/2">
+                    <span class="lock-indicator" id="lock-2">🔒</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="data-hub">
+            <div class="hub-panel" style="flex: 1.2;">
+                <div class="panel-title">系统吞吐量监控</div>
+                <div id="chart-traffic" class="echart-box"></div>
+            </div>
+            
+            <div class="hub-panel" style="flex: 1;">
+                <div class="panel-title">实时阵营支持率</div>
+                <div id="chart-tension" class="echart-box"></div>
+            </div>
+
+            <div class="hub-panel" style="flex: 1.5;">
+                <div class="panel-title">记录</div>
+                <div class="terminal-box" id="terminal-log">
+                    <div class="log-line"><span class="time">[SYS]</span> <span class="info">导播控制台中枢初始化完毕。</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <div class="control-card">
+                <div class="control-header">信源控制</div>
+                <button class="btn-hardware btn-stream" id="btn-master" onclick="toggleStream()">▶ 开始直播</button>
+                <button class="btn-cut" onclick="unlockAll()">🔓 解除锁定</button>
+                <div style="font-size: 12px; color: var(--text-sub); text-align: center; margin-top: -5px;">前端呈现已准备就绪</div>
+            </div>
+
+            <div class="control-card">
+                <div class="control-header">观众互动记录</div>
+                <div style="display: flex; justify-content: space-between; gap: 15px;">
+                    <div style="flex:1;">
+                        <div style="font-size:11px; color:var(--text-sub); margin-bottom:6px; font-weight:700;">弹幕总计</div>
+                        <div class="data-display" id="data-danmaku">0</div>
+                    </div>
+                    <div style="flex:1;">
+                        <div style="font-size:11px; color:var(--text-sub); margin-bottom:6px; font-weight:700;">礼物总计</div>
+                        <div class="data-display" id="data-gifts">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-card" style="flex: 1;">
+                <div class="control-header">辩题设置</div>
+                <div class="input-group">
+                    <label>今日辩题</label>
+                    <input type="text" id="ipt-topic" placeholder="输入核心辩题...">
+                </div>
+                <div class="input-group">
+                    <label>正方代表</label>
+                    <input type="text" id="ipt-pro" placeholder="正方席位名称">
+                </div>
+                <div class="input-group">
+                    <label>反方代表</label>
+                    <input type="text" id="ipt-con" placeholder="反方席位名称">
+                </div>
+                <button class="btn-save" onclick="syncMetadata()">数据同步</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ================== 系统核心逻辑与状态机 ==================
+        let isLive = false;
+        let aiDirectorTimer = null;
+        let giftTotal = 0;
+        let danmakuTotal = 0;
+        let eventCountThisSecond = 0;
+        let lastProVotes = 0;
+        let lastConVotes = 0;
+        let lockedSlot = null;
+        let wideModeActive = false; // 全景模式状态
+
+        // 统一默认支持率基数
+        if (!localStorage.getItem('nexus_mvp_dut')) localStorage.setItem('nexus_mvp_dut', '100');
+        if (!localStorage.getItem('nexus_mvp_neu')) localStorage.setItem('nexus_mvp_neu', '100');
+
+        const terminalLog = document.getElementById('terminal-log');
+        
+        function addLog(msg, level="info") {
+            const timeStr = new Date().toISOString().substring(11, 23);
+            const line = document.createElement('div');
+            line.className = 'log-line';
+            line.innerHTML = `<span class="time">[${timeStr}]</span> <span class="${level}">${msg}</span>`;
+            terminalLog.appendChild(line);
+            terminalLog.scrollTop = terminalLog.scrollHeight;
+        }
+
+        function applyLiveUI(live) {
+            const btn = document.getElementById('btn-master');
+            const pgm = document.getElementById('pgm-monitor');
+            const tally = document.getElementById('tally-label');
+            const pgmText = document.getElementById('pgm-text');
+            const pgmImg = document.getElementById('pgm-live-feed');
+
+            isLive = live;
+            if (live) {
+                btn.classList.add('active');
+                btn.innerHTML = '● 正在直播';
+                pgm.classList.add('live');
+                tally.innerHTML = 'live';
+                pgmText.style.display = 'none';
+                pgmImg.src = '/video_feed?t=' + Date.now();
+                startAiTrackingSim();
+            } else {
+                btn.classList.remove('active');
+                btn.innerHTML = '开始直播';
+                pgm.classList.remove('live');
+                tally.innerHTML = '未开播';
+                pgmText.style.display = 'block';
+                pgmText.innerHTML = '信号已阻断';
+                pgmImg.src = '';
+                clearInterval(aiDirectorTimer);
+                resetPVWMx();
+            }
+            // 同步推流状态到 localStorage
+            localStorage.setItem('stream_status', live ? 'LIVE' : 'OFFLINE');
+        }
+
+        async function toggleStream() {
+            const btn = document.getElementById('btn-master');
+            const goLive = !isLive;
+            btn.disabled = true;
+            try {
+                const r = await fetch(goLive ? '/api/stream/start' : '/api/stream/stop', { method: 'POST' });
+                const data = await r.json();
+                if (!data.success) {
+                    addLog('推流操作被服务端拒绝：' + (data.message || '未知错误') + '（请重新刷脸登录）', 'crit');
+                    btn.disabled = false;
+                    return;
+                }
+                applyLiveUI(!!data.live);
+                if (data.live) addLog('传输节点已激活。', 'warn');
+                else addLog('操作员已终止传输。', 'crit');
+            } catch (e) {
+                addLog('无法连接服务器，推流状态未改变。', 'crit');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        (async function initStreamState() {
+            try {
+                const r = await fetch('/api/stream/status', { cache: 'no-store' });
+                const data = await r.json();
+                applyLiveUI(!!data.live);
+            } catch (e) {}
+        })();
+
+        function resetPVWMx() {
+            document.querySelectorAll('.pvw-cell').forEach(cell => cell.classList.remove('active-cam'));
+        }
+
+        function startAiTrackingSim() {
+            const cams = [document.getElementById('cam-01'), document.getElementById('cam-02'), document.getElementById('cam-03')];
+            
+            aiDirectorTimer = setInterval(() => {
+                let activeIdx = Math.floor(Math.random() * 3);
+                
+                let marA = (Math.random() * 0.8).toFixed(2);
+                let marB = (Math.random() * 0.8).toFixed(2);
+                
+                addLog(`[边缘算法] 监测到张口纵横比变化 -> 正方:${marA} | 反方:${marB} => 执行切镜至机位_0${activeIdx+1}`, 'info');
+                
+                resetPVWMx();
+                cams[activeIdx].classList.add('active-cam');
+
+            }, 3500); 
+        }
+
+        async function syncMetadata() {
+            const topic = document.getElementById('ipt-topic').value.trim();
+            const pro = document.getElementById('ipt-pro').value.trim();
+            const con = document.getElementById('ipt-con').value.trim();
+    
+            const payload = {};
+            if (topic) payload.debate_topic = topic;
+            if (pro) payload.debate_pro = pro;
+            if (con) payload.debate_con = con;
+    
+            if (Object.keys(payload).length > 0) {
+                try {
+                    await fetch('/api/shared/update', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                   });
+                } catch (e) {
+                    console.warn('同步辩题到服务器失败', e);
+                }
+        // 仍然保留 localStorage 以兼容同一浏览器多标签页（可选）
+                if (topic) localStorage.setItem('debate_topic', topic);
+                if (pro) localStorage.setItem('debate_pro', pro);
+                if (con) localStorage.setItem('debate_con', con);
+            }
+    
+            addLog(`全网节点状态同步完成。`, 'warn');
+            alert('数据已同步。');
+       }
+        
+        document.getElementById('ipt-topic').value = localStorage.getItem('debate_topic') || '';
+        document.getElementById('ipt-pro').value = localStorage.getItem('debate_pro') || '';
+        document.getElementById('ipt-con').value = localStorage.getItem('debate_con') || '';
+
+        // ================== 手动锁定功能 ==================
+        function setLockIndicators(slot) {
+            document.querySelectorAll('.lock-indicator').forEach(el => el.style.display = 'none');
+            if (slot !== null && slot >= 0 && slot <= 2) {
+                document.getElementById('lock-' + slot).style.display = 'block';
+            }
+        }
+
+        async function toggleLock(cell, slot) {
+            if (lockedSlot === slot) {
+                await unlockAll();
+                return;
+            }
+            try {
+                const r = await fetch(`/api/director/lock/${slot}`, { method: 'POST' });
+                const data = await r.json();
+                if (data.success) {
+                    lockedSlot = slot;
+                    setLockIndicators(slot);
+                    addLog(`手动锁定：机位 ${slot+1}`, 'info');
+                } else {
+                    alert(data.message || '锁定失败，可能该机位无人脸');
+                }
+            } catch (e) {
+                alert('无法连接服务器');
+            }
+        }
+
+        async function unlockAll() {
+            try {
+                await fetch('/api/director/unlock', { method: 'POST' });
+                lockedSlot = null;
+                setLockIndicators(null);
+                addLog('已解除手动锁定', 'info');
+            } catch (e) {
+                alert('无法连接服务器');
+            }
+        }
+
+        // ================== 一键全景 ==================
+        async function toggleWideMode() {
+            wideModeActive = !wideModeActive;
+            const btn = document.getElementById('btn-wide-mode');
+            if (wideModeActive) {
+                btn.classList.add('active');
+                btn.innerHTML = ' 全景中';
+            } else {
+                btn.classList.remove('active');
+                btn.innerHTML = ' 全景';
+            }
+
+            try {
+                await fetch('/api/director/wide_mode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enable: wideModeActive })
+                });
+                addLog(`全景模式 ${wideModeActive ? '开启' : '关闭'}`, 'info');
+            } catch (e) {
+                alert('无法连接服务器，全景模式切换失败');
+                wideModeActive = !wideModeActive; // 回滚
+            }
+        }
+
+        // ================== Echarts 初始化 (延迟至 DOM 就绪) ==================
+        let chartTraffic, chartTension;
+        let trafficData = [0,0,0,0,0,0,0];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const trafficDom = document.getElementById('chart-traffic');
+            const tensionDom = document.getElementById('chart-tension');
+            if (!trafficDom || !tensionDom) return;
+
+            trafficDom.style.height = trafficDom.offsetHeight || '180px';
+            tensionDom.style.height = tensionDom.offsetHeight || '180px';
+
+            chartTraffic = echarts.init(trafficDom);
+            chartTension = echarts.init(tensionDom);
+
+            const optionTraffic = {
+                backgroundColor: 'transparent',
+                grid: { top: 10, bottom: 20, left: 30, right: 10 },
+                xAxis: { type: 'category', boundaryGap: false, data: ['-6s','-5s','-4s','-3s','-2s','-1s','NOW'], axisLine:{lineStyle:{color:'#d1d5db'}}, axisLabel: {color: '#6b7280'} },
+                yAxis: { type: 'value', splitLine:{lineStyle:{color:'#f3f4f6'}}, axisLabel: {color: '#6b7280'} },
+                series: [{
+                    type: 'line', smooth: true, data: trafficData,
+                    lineStyle: { width: 3, color: '#1e3a8a' },
+                    areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset: 0, color: 'rgba(30,58,138,0.3)'}, {offset: 1, color: 'rgba(30,58,138,0)'}]) },
+                    symbol: 'circle', symbolSize: 6, itemStyle: {color: '#1e3a8a'}
+                }]
+            };
+            chartTraffic.setOption(optionTraffic);
+
+            let initPro = parseInt(localStorage.getItem('nexus_mvp_dut') || '100');
+            let initCon = parseInt(localStorage.getItem('nexus_mvp_neu') || '100');
+            lastProVotes = initPro;
+            lastConVotes = initCon;
+
+            const optionTension = {
+                backgroundColor: 'transparent',
+                grid: { top: 10, bottom: 20, left: 60, right: 20 },
+                xAxis: { type: 'value', show: false },
+                yAxis: { type: 'category', data: ['反方阵营', '正方阵营'], axisLine:{show:false}, axisTick:{show:false}, axisLabel:{color:'#4b5563', fontWeight:'bold'} },
+                series: [{
+                    type: 'bar',
+                    data: [
+                        { value: initCon, itemStyle: { color: '#1e3a8a', borderRadius: [0,6,6,0] } },
+                        { value: initPro, itemStyle: { color: '#8b1830', borderRadius: [0,6,6,0] } }
+                    ],
+                    label: { show: true, position: 'right', color: '#1f2937', fontWeight: 'bold' }
+                }]
+            };
+            chartTension.setOption(optionTension);
+
+            startPolling();
+        });
+
+        function startPolling() {
+    let lastGiftTime = 0;
+    let lastMsgTime = 0;
+
+    setInterval(async () => {
+        try {
+            const resp = await fetch('/api/shared/get');
+            if (!resp.ok) return;
+            const shared = await resp.json();
+
+            // 更新支持率图表
+            let proVotes = shared.votes_pro || 0;
+            let conVotes = shared.votes_con || 0;
+            chartTension.setOption({
+                series: [{ data: [ {value: conVotes}, {value: proVotes} ] }]
+            });
+            if (proVotes > lastProVotes || conVotes > lastConVotes) {
+                eventCountThisSecond++;
+            }
+            lastProVotes = proVotes;
+            lastConVotes = conVotes;
+
+            // 更新礼物计数
+            if (shared.latest_gift && shared.latest_gift.timestamp > lastGiftTime) {
+                lastGiftTime = shared.latest_gift.timestamp;
+                giftTotal++;
+                document.getElementById('data-gifts').innerText = giftTotal;
+                addLog(`侦测到礼物: <strong>${shared.latest_gift.name}</strong>`, 'warn');
+                eventCountThisSecond++;
+            }
+
+            // 更新弹幕计数
+            if (shared.latest_msg && shared.latest_msg.timestamp > lastMsgTime) {
+                lastMsgTime = shared.latest_msg.timestamp;
+                danmakuTotal++;
+                document.getElementById('data-danmaku').innerText = danmakuTotal;
+                eventCountThisSecond++;
+            }
+        } catch (e) {
+            console.warn('拉取共享数据失败', e);
+        }
+    }, 1000);
+
+    // 吞吐量曲线依然每秒更新
+    setInterval(() => {
+        if (!chartTraffic) return;
+        trafficData.shift();
+        trafficData.push(eventCountThisSecond);
+        chartTraffic.setOption({ series: [{ data: trafficData }] });
+        eventCountThisSecond = 0;
+    }, 1000);
+}
+
+        window.addEventListener('resize', () => {
+            if (chartTraffic) chartTraffic.resize();
+            if (chartTension) chartTension.resize();
+        });
+
+        async function exitConsole() {
+            try { if (isLive) await fetch('/api/stream/stop', { method: 'POST' }); } catch (e) {}
+            try { await fetch('/api/logout', { method: 'POST' }); } catch (e) {}
+            window.location.replace('./index.html');
+        }
+    </script>
+</body>
+</html>

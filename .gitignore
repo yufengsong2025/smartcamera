@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+
+# 虚拟环境
+venv/
+.venv/
+env/
+
+# 敏感数据
+face_profile.json
+config.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Claude Code 内部配置
+.claude/
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 虚拟摄像头/OBS 依赖（可选安装）
+pyvirtualcam/
